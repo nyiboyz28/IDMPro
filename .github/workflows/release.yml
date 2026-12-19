@@ -1,0 +1,281 @@
+name: Build and Release IDM Pro by Nyiboyz
+
+# AUTO-RELEASE: every code change pushed to main builds all
+# platforms and publishes a NEW version automatically
+# (v1.0.0 -> v1.0.1 -> v1.0.2 ...). Henry only uploads files on
+# GitHub web; no PC build, no terminal.
+# Manual release is also available:
+#   Actions -> Build and Release -> Run workflow -> version.
+# Any change pushed to main triggers a new version release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, for example v1.0.0 (empty = auto next)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: idmpro-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Decide version
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.decide.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: decide
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            VERSION="${{ github.ref_name }}"
+          else
+            LATEST="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+            if [ -z "$LATEST" ]; then
+              VERSION="v1.0.0"
+            else
+              IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
+              VERSION="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+            fi
+          fi
+          echo "Release version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Core tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Safety check - no private files in the repo
+        shell: bash
+        run: |
+          for f in private_api.json telegram_session.session cookies.txt tg_config.json; do
+            if [ -e "$f" ]; then
+              echo "::error::$f must never be uploaded to GitHub. Remove it and rotate the secret."
+              exit 1
+            fi
+          done
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run core tests
+        run: python test_core.py
+
+  build:
+    name: Build ${{ matrix.label }}
+    needs: [version, test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            artifact: windows
+          - os: macos-latest
+            label: macOS (Apple Silicon)
+            artifact: macos
+          - os: ubuntu-22.04
+            label: Linux x64
+            artifact: linux
+    runs-on: ${{ matrix.os }}
+    env:
+      APP_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-build.txt
+      - name: Linux Qt libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 \
+            libfontconfig1 libglib2.0-0 libnss3 libasound2t64 || \
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 \
+            libfontconfig1 libglib2.0-0 libnss3 libasound2
+      - name: Download bundled ffmpeg / aria2
+        shell: bash
+        run: python build_vendor.py
+      - name: macOS app icon (.icns)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p icon.iconset
+          for size in 16 32 64 128 256 512; do
+            sips -z $size $size icon.png --out icon.iconset/icon_${size}x${size}.png >/dev/null
+            double=$((size * 2))
+            sips -z $double $double icon.png --out icon.iconset/icon_${size}x${size}@2x.png >/dev/null
+          done
+          iconutil -c icns icon.iconset -o icon.icns
+      - name: Build app with PyInstaller
+        shell: bash
+        run: python -m PyInstaller --noconfirm --clean IDMPro.spec
+      - name: Package Windows installer + portable zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $ver = $env:APP_VERSION.TrimStart('v')
+          & $iscc "/DMyAppVersion=$ver" installer.iss
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item Output\IDMPro-Setup.exe release\IDMPro-by-Nyiboyz-Windows-Setup.exe
+          Compress-Archive -Path dist\IDMPro\* -DestinationPath release\IDMPro-by-Nyiboyz-Windows-Portable.zip
+      - name: Package macOS app zip
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p release
+          ditto -c -k --keepParent "dist/IDM Pro.app" \
+            release/IDMPro-by-Nyiboyz-macOS.zip
+      - name: Package Linux tarball
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p release package/IDMPro-by-Nyiboyz
+          cp -r dist/IDMPro/* package/IDMPro-by-Nyiboyz/
+          cp LICENSE.txt README-APP.txt PLATFORMS.md package/IDMPro-by-Nyiboyz/ || true
+          cat > package/IDMPro-by-Nyiboyz/run-idmpro.sh <<'EOS'
+          #!/bin/sh
+          cd "$(dirname "$0")"
+          exec ./IDMPro "$@"
+          EOS
+          chmod +x package/IDMPro-by-Nyiboyz/run-idmpro.sh package/IDMPro-by-Nyiboyz/IDMPro
+          tar -czf release/IDMPro-by-Nyiboyz-Linux-x64.tar.gz -C package IDMPro-by-Nyiboyz
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: idmpro-${{ matrix.artifact }}
+          path: release/*
+          if-no-files-found: error
+
+  android:
+    name: Build Android APK
+    needs: [version, test]
+    runs-on: ubuntu-22.04
+    env:
+      APP_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Optional release keystore from secrets
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          fi
+      - name: Build APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+      - name: Package APK
+        shell: bash
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            release/IDMPro-by-Nyiboyz-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idmpro-android
+          path: release/*
+          if-no-files-found: error
+
+  ios:
+    name: Build iOS app (unsigned)
+    needs: [version, test]
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project and build unsigned
+        shell: bash
+        run: |
+          brew install xcodegen
+          cd ios
+          xcodegen generate
+          xcodebuild -project IDMPro.xcodeproj -scheme IDMPro \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+          mkdir -p ../release
+          APP_PATH="$(find build -name 'IDMPro.app' -type d | head -n1)"
+          ditto -c -k --keepParent "$APP_PATH" \
+            ../release/IDMPro-by-Nyiboyz-iOS-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idmpro-ios
+          path: release/*
+          if-no-files-found: warn
+
+  release:
+    name: Publish GitHub Release
+    needs: [version, build, android, ios]
+    if: always() && needs.build.result == 'success' && needs.android.result == 'success'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        shell: bash
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+      - name: Create release with downloads
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.version }}
+          name: IDM Pro by Nyiboyz ${{ needs.version.outputs.version }}
+          generate_release_notes: true
+          body: |
+            ## IDM Pro by Nyiboyz ${{ needs.version.outputs.version }}
+            Personal, non-commercial use only. Built automatically by GitHub Actions.
+
+            **Downloads**
+            - Windows: `IDMPro-by-Nyiboyz-Windows-Setup.exe` or Portable zip
+            - macOS (Apple Silicon): `IDMPro-by-Nyiboyz-macOS.zip` — right-click app → Open first time (unsigned)
+            - Linux x64: `IDMPro-by-Nyiboyz-Linux-x64.tar.gz` — extract, run `./run-idmpro.sh`
+            - Android: `IDMPro-by-Nyiboyz-Android.apk` — install, scan the server QR code from the PC app
+            - iOS: unsigned build only (Apple signing needed for real iPhones) — use Server mode + Add to Home Screen
+
+            Public Telegram videos download without login. Private videos need the one-time Telegram setup in the app guide.
+          files: artifacts/*
