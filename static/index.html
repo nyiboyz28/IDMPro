@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>IDM Pro by Nyiboyz</title>
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+
+<aside class="sidebar">
+  <div class="brand">
+    <img src="icon.png" alt="" class="brand-icon">
+    <div><strong>IDM Pro</strong><small>by Nyiboyz</small></div>
+  </div>
+  <nav class="side-nav" aria-label="Main">
+    <button data-target="home" class="nav-btn active"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg><span data-i18n="nav_download">Download</span></button>
+    <button data-target="downloads" class="nav-btn"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg><span data-i18n="nav_queue">Downloads</span><em id="nav-active-count" class="badge" hidden>0</em></button>
+    <button data-target="library" class="nav-btn"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zm0 14a2 2 0 0 1 2-2h13"/></svg><span data-i18n="nav_library">Library</span></button>
+    <button data-target="guide" class="nav-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5A2.5 2.5 0 1 1 12 12v1m0 4h.01"/></svg><span data-i18n="nav_guide">Guide</span></button>
+    <button data-target="settings" class="nav-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span data-i18n="nav_settings">Settings</span></button>
+  </nav>
+  <div class="side-foot">
+    <a href="/telegram-setup" class="side-link">Telegram Setup</a>
+    <a href="/logout" class="side-link" data-i18n="logout">Logout</a>
+    <p>IDM Pro by Nyiboyz<br><span data-i18n="noncommercial">Personal, non-commercial use only</span></p>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <div class="mobile-brand"><img src="icon.png" alt=""><strong>IDM Pro</strong><small>by Nyiboyz</small></div>
+    <div class="top-actions">
+      <button id="lang-btn" class="chip-btn" type="button">EN · မြန်မာ</button>
+      <button id="theme-btn" class="chip-btn" type="button" aria-label="Theme">◐</button>
+      <a href="/telegram-setup" class="chip-btn">Telegram</a>
+    </div>
+  </header>
+
+  <section id="home" class="section hero-section">
+    <p class="eyebrow" data-i18n="eyebrow">Fast multi-connection downloader</p>
+    <h1 data-i18n="hero_title">Paste a link. Download at full speed.</h1>
+    <p class="hero-sub" data-i18n="hero_sub">Telegram public &amp; private videos, RedNote, YouTube, TikTok and direct movie links — with pause, resume and parallel connections.</p>
+
+    <div id="telegram-setup-banner" class="notice" hidden>
+      <div>
+        <strong data-i18n="tg_optional_title">Telegram login is optional.</strong>
+        <span data-i18n="tg_optional_body">Public Telegram videos download without it. Only private videos need a one-time setup — you can do it later.</span>
+      </div>
+      <div class="notice-actions">
+        <a href="/telegram-setup" class="btn btn-small btn-primary" data-i18n="open_guide">Open setup guide</a>
+        <button onclick="dismissTelegramBanner()" class="btn btn-small btn-ghost" data-i18n="setup_later">Setup later</button>
+      </div>
+    </div>
+
+    <div class="panel download-panel" id="drop-zone">
+      <label class="field-label" for="urls" data-i18n="paste_links">Video links (one per line for batch)</label>
+      <textarea id="urls" rows="3" placeholder="https://t.me/channel/123&#10;https://www.youtube.com/watch?v=..."></textarea>
+      <div class="tool-row">
+        <button type="button" class="btn btn-ghost btn-small" onclick="pasteFromClipboard()" data-i18n="paste">Paste</button>
+        <label class="btn btn-ghost btn-small file-btn"><span data-i18n="import_txt">Import .txt</span><input id="import-file" type="file" accept=".txt,text/plain" hidden></label>
+        <button type="button" class="btn btn-ghost btn-small" onclick="analyzeFirst()" data-i18n="analyze">Analyze link</button>
+        <span class="drop-hint" data-i18n="drop_hint">or drag &amp; drop links here</span>
+      </div>
+
+      <div id="analyze-card" class="analyze-card" hidden>
+        <img id="analyze-thumb" alt="" hidden>
+        <div>
+          <strong id="analyze-title"></strong>
+          <p id="analyze-meta"></p>
+          <p id="analyze-note"></p>
+        </div>
+      </div>
+
+      <div class="options-grid">
+        <label><span data-i18n="quality">Quality</span>
+          <select id="quality">
+            <option value="best">Best / Source</option>
+            <option value="2160p">2160p · 4K</option>
+            <option value="1440p">1440p · 2K</option>
+            <option value="1080p">1080p · Full HD</option>
+            <option value="720p">720p · HD</option>
+            <option value="480p">480p</option>
+            <option value="360p">360p · Small file</option>
+            <option value="audio">Audio only · M4A</option>
+            <option value="audio_mp3">Audio only · MP3 320k</option>
+          </select>
+        </label>
+        <label class="switch-row"><input type="checkbox" id="opt-subtitles"><span data-i18n="subtitles">Subtitles</span></label>
+        <label class="switch-row"><input type="checkbox" id="opt-playlist"><span data-i18n="playlist">Whole playlist</span></label>
+        <label class="switch-row"><input type="checkbox" id="opt-thumbnail"><span data-i18n="thumbnail">Save thumbnail</span></label>
+        <label class="switch-row"><input type="checkbox" id="opt-notify"><span data-i18n="notify">Notify when done</span></label>
+      </div>
+
+      <button class="btn btn-primary btn-download" onclick="startDownload()">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>
+        <span data-i18n="download_now">Download now</span>
+      </button>
+      <p class="source-line">Telegram · RedNote · YouTube · TikTok · Facebook · Instagram · Direct MP4/MKV/HLS</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat"><strong id="stat-active">0</strong><span data-i18n="stat_active">Active</span></div>
+      <div class="stat"><strong id="stat-queued">0</strong><span data-i18n="stat_queued">Queued</span></div>
+      <div class="stat"><strong id="stat-files">0</strong><span data-i18n="stat_files">Files</span></div>
+      <div class="stat"><strong id="stat-size">0 MB</strong><span data-i18n="stat_storage">Storage</span></div>
+    </div>
+  </section>
+
+  <section id="downloads" class="section">
+    <div class="section-head">
+      <div><h2 data-i18n="downloads_title">Downloads</h2><p id="jobs-status-line"></p></div>
+      <button class="btn btn-ghost btn-small" onclick="clearFinished()" data-i18n="clear_finished">Clear finished</button>
+    </div>
+    <div class="filter-row" role="tablist">
+      <button class="filter-btn active" data-filter="all" data-i18n="filter_all">All</button>
+      <button class="filter-btn" data-filter="active" data-i18n="filter_active">Active</button>
+      <button class="filter-btn" data-filter="paused" data-i18n="filter_paused">Paused</button>
+      <button class="filter-btn" data-filter="finished" data-i18n="filter_finished">Finished</button>
+      <button class="filter-btn" data-filter="error" data-i18n="filter_error">Failed</button>
+    </div>
+    <div id="active-jobs" class="job-list"></div>
+  </section>
+
+  <section id="library" class="section">
+    <div class="section-head">
+      <div><h2 data-i18n="library_title">Library</h2><p id="library-status-line"></p></div>
+      <button class="btn btn-ghost btn-small" onclick="openFolder()" data-i18n="open_folder">Open folder</button>
+    </div>
+    <div class="library-tools">
+      <input id="library-search" type="search" placeholder="Search files...">
+      <select id="library-sort">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="largest">Largest first</option>
+        <option value="name">Name A–Z</option>
+      </select>
+    </div>
+    <div id="completed-files" class="file-grid"></div>
+  </section>
+
+  <section id="guide" class="section">
+    <div class="section-head"><div><h2 data-i18n="guide_title">Guide</h2><p data-i18n="guide_sub">Setup is optional. Public videos work right away.</p></div></div>
+    <div class="guide-grid">
+      <article class="panel guide-card">
+        <h3>Telegram</h3>
+        <p data-i18n="guide_tg">Public channel videos download with no login. Private videos need a free api_id/api_hash once, then QR login like Telegram Web.</p>
+        <ol>
+          <li>my.telegram.org → log in</li>
+          <li>API development tools → create app</li>
+          <li>Copy api_id + api_hash</li>
+          <li>Open Telegram Setup → paste → scan QR</li>
+        </ol>
+        <a href="/telegram-setup" class="btn btn-primary btn-small" data-i18n="open_guide">Open setup guide</a>
+      </article>
+      <article class="panel guide-card">
+        <h3>RedNote</h3>
+        <p data-i18n="guide_rednote">In the desktop app, press RedNote Login and scan the QR code inside the app. The login is saved for downloads. No extra browser needed.</p>
+      </article>
+      <article class="panel guide-card">
+        <h3 data-i18n="guide_speed_title">Speed tips</h3>
+        <p data-i18n="guide_speed">Keep 2–3 downloads at once for best speed. Direct files use 16 connections, Telegram uses up to 12, HLS uses 16 fragments. Pause and resume keep finished parts.</p>
+      </article>
+      <article class="panel guide-card" id="server-card">
+        <h3 data-i18n="guide_server_title">Phone / server mode</h3>
+        <p id="server-info-text" data-i18n="guide_server">Start the app in Server mode, then open the shown Wi-Fi address on your phone and log in.</p>
+        <img id="server-qr" alt="Server QR code" hidden>
+        <p id="server-url" class="mono"></p>
+      </article>
+    </div>
+  </section>
+
+  <section id="settings" class="section">
+    <div class="section-head"><div><h2 data-i18n="settings_title">Settings</h2><p data-i18n="settings_sub">Saved on this device. Applies to new downloads.</p></div></div>
+    <div class="panel settings-panel">
+      <label><span data-i18n="set_concurrent">Downloads at the same time</span>
+        <select id="set-max-concurrent">
+          <option value="1">1 · fastest single file</option>
+          <option value="2">2</option>
+          <option value="3">3 · recommended</option>
+          <option value="4">4</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+        </select>
+      </label>
+      <label><span data-i18n="set_speed">Speed limit</span>
+        <select id="set-speed-limit">
+          <option value="0">Unlimited</option>
+          <option value="512">512 KB/s</option>
+          <option value="1024">1 MB/s</option>
+          <option value="2048">2 MB/s</option>
+          <option value="5120">5 MB/s</option>
+          <option value="10240">10 MB/s</option>
+        </select>
+      </label>
+      <label><span data-i18n="set_quality">Default quality</span>
+        <select id="set-quality">
+          <option value="best">Best / Source</option>
+          <option value="1080p">1080p</option>
+          <option value="720p">720p</option>
+          <option value="480p">480p</option>
+          <option value="audio_mp3">MP3 audio</option>
+        </select>
+      </label>
+      <label class="switch-row"><input type="checkbox" id="set-subtitles"><span data-i18n="subtitles">Subtitles</span></label>
+      <label class="switch-row"><input type="checkbox" id="set-playlist"><span data-i18n="playlist">Whole playlist</span></label>
+      <button class="btn btn-primary" onclick="saveSettings()" data-i18n="save_settings">Save settings</button>
+      <p id="settings-saved" class="saved-line" hidden data-i18n="saved">Saved ✓</p>
+    </div>
+    <footer class="app-footer">IDM Pro by Nyiboyz · <span data-i18n="noncommercial">Personal, non-commercial use only</span></footer>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="Mobile">
+  <button data-target="home" class="nav-btn active"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg><span data-i18n="nav_download">Download</span></button>
+  <button data-target="downloads" class="nav-btn"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg><span data-i18n="nav_queue">Downloads</span></button>
+  <button data-target="library" class="nav-btn"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zm0 14a2 2 0 0 1 2-2h13"/></svg><span data-i18n="nav_library">Library</span></button>
+  <button data-target="guide" class="nav-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5A2.5 2.5 0 1 1 12 12v1m0 4h.01"/></svg><span data-i18n="nav_guide">Guide</span></button>
+  <button data-target="settings" class="nav-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1m0-14.2-2.1 2.1m-10 10-2.1 2.1"/></svg><span data-i18n="nav_settings">Settings</span></button>
+</nav>
+
+<div id="toast" role="status" hidden></div>
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+name: IDMPro
+options:
+  bundleIdPrefix: com.nyiboyz
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  IDMPro:
+    type: application
+    platform: iOS
+    sources:
+      - IDMPro
+    info:
+      path: IDMPro/Info.plist
+      properties:
+        CFBundleDisplayName: IDM Pro
+        UILaunchStoryboardName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSCameraUsageDescription: Scan the IDM Pro server QR code shown on your PC.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nyiboyz.idmpro
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"

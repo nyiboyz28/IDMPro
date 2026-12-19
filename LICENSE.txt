@@ -1,0 +1,29 @@
+IDM Pro by Nyiboyz
+Copyright (c) 2026 Nyiboyz. All rights reserved.
+
+PERSONAL, NON-COMMERCIAL USE ONLY
+
+You may use IDM Pro for your own personal, non-commercial purposes.
+
+You may NOT, without prior written permission from Nyiboyz:
+- sell, rent, lease, or charge money for this app or access to it;
+- use it as part of a paid service, paid download service, or other
+  commercial activity;
+- rebrand it and present it as your own product;
+- remove or hide the "by Nyiboyz" credit or this notice.
+
+Sharing the unmodified installer for free, for personal use, is
+allowed only if this notice and the "by Nyiboyz" credit stay intact
+and the build does not contain anyone's private api_id/api_hash,
+Telegram session, cookies, or passwords.
+
+THIRD-PARTY COMPONENTS
+This app bundles open-source components (including Python, Qt/PySide6,
+Telethon, yt-dlp, aria2, and ffmpeg). Those components remain under
+their own licenses, which are not changed by this notice. In
+particular, GPL/LGPL components keep the rights their licenses grant.
+
+NO WARRANTY
+The app is provided "as is", without warranty of any kind. You are
+responsible for your own accounts, logins, downloads, and for
+following the terms of the services you use it with.

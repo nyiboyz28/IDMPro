@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telegram Setup - IDM Pro by Nyiboyz</title>
+<style>
+  body { background:#0f172a; color:#f8fafc; font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+         margin:0; padding:20px 14px 40px; }
+  .wrap { max-width:720px; margin:0 auto; }
+  .card { background:#1f2937; border:1px solid #374151; border-radius:16px;
+          padding:22px; margin-bottom:18px; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h2 { font-size:18px; margin:0 0 10px; }
+  p, li { color:#d1d5db; line-height:1.55; font-size:15px; }
+  ol { padding-left:22px; }
+  a { color:#38bdf8; }
+  .ok { color:#34d399; font-weight:600; }
+  .warn { color:#fbbf24; }
+  label { display:block; font-size:14px; color:#9ca3af; margin:14px 0 6px; }
+  input { width:100%; box-sizing:border-box; background:#111827; border:1px solid #374151;
+          border-radius:10px; padding:12px; color:#fff; font-size:16px; }
+  button, .btn { display:inline-block; border:0; border-radius:10px; padding:12px 18px;
+          font-weight:700; font-size:15px; cursor:pointer; text-decoration:none; margin-top:16px; }
+  .primary { background:linear-gradient(90deg,#0ea5e9,#6366f1); color:#fff; }
+  .ghost { background:#374151; color:#e5e7eb; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  #qr-box { display:none; text-align:center; }
+  #qr-img { width:280px; max-width:85vw; background:#fff; padding:10px; border-radius:14px; }
+  #status { white-space:pre-wrap; }
+  #password-box { display:none; }
+  .small { font-size:13px; color:#9ca3af; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Telegram Setup</h1>
+    <p id="setup-state">Checking setup status...</p>
+    <p><span class="ok">Public Telegram videos need no setup.</span>
+       Paste a public link like <b>t.me/channelname/123</b> in the dashboard
+       and it downloads without any login.</p>
+    <p>Only <b>private</b> Telegram videos need this one-time setup.
+       You can skip it now and come back later - everything else keeps working.</p>
+    <div class="row">
+      <a class="btn ghost" href="/">Setup later - back to dashboard</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>How to get api_id / api_hash (free, once)</h2>
+    <p>Telegram requires these two values for every third-party app, even for QR login.</p>
+    <ol>
+      <li>Open <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a>
+          and log in with your phone number. The confirmation code arrives
+          <b>inside the Telegram app</b>.</li>
+      <li>Click <b>API development tools</b>.</li>
+      <li>Fill the short form: App title = <b>IDM Pro</b>, Short name = <b>idmpro</b>,
+          Platform = <b>Desktop</b>, then <b>Create application</b>.</li>
+      <li>Copy <b>App api_id</b> (a number) and <b>App api_hash</b> (a long string).
+          Treat api_hash like a password - never share it.</li>
+      <li>Paste them below, press <b>Start QR login</b>, then scan the QR code in
+          Telegram on your phone: <b>Settings &rarr; Devices &rarr; Link Desktop Device</b>.</li>
+    </ol>
+    <p class="small warn">Server mode note: only enter api_hash on your own trusted
+       home Wi-Fi. Never expose this page to the internet.</p>
+  </div>
+
+  <div class="card">
+    <h2>Set up Telegram login</h2>
+    <label for="api-id">api_id</label>
+    <input id="api-id" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345678">
+    <label for="api-hash">api_hash</label>
+    <input id="api-hash" type="password" autocomplete="off" placeholder="32-character string">
+    <p class="small">Leave both empty if api keys are already saved in the app.</p>
+    <div class="row">
+      <button class="primary" id="start-btn" onclick="startSetup()">Start QR login</button>
+      <button class="ghost" id="cancel-btn" onclick="cancelSetup()" style="display:none">Cancel</button>
+    </div>
+    <p id="status"></p>
+    <div id="qr-box">
+      <p><b>Scan with Telegram on your phone</b><br>
+         Settings &rarr; Devices &rarr; Link Desktop Device</p>
+      <img id="qr-img" alt="Telegram login QR code">
+      <p class="small">The code refreshes itself if it expires.</p>
+    </div>
+    <div id="password-box">
+      <label for="tg-password">Telegram two-step verification password</label>
+      <input id="tg-password" type="password" autocomplete="off">
+      <button class="primary" onclick="sendPassword()">Continue</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let polling = null;
+
+async function refreshState() {
+  try {
+    const res = await fetch('/api/telegram_status');
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    const data = await res.json();
+    document.getElementById('setup-state').innerHTML = data.configured
+      ? '<span class="ok">Telegram api keys are saved.</span> ' +
+        (data.session_exists
+          ? 'A Telegram login session exists on the server PC.'
+          : 'Scan the QR code below to finish logging in.')
+      : 'Telegram login is <b>not set up yet</b> - that is fine, public videos still work.';
+  } catch (e) { /* status is optional */ }
+}
+
+async function startSetup() {
+  const apiId = document.getElementById('api-id').value.trim();
+  const apiHash = document.getElementById('api-hash').value.trim();
+  setStatus('Starting...');
+  const res = await fetch('/api/telegram_setup/start', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({api_id: apiId, api_hash: apiHash})
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { setStatus(data.error || 'Could not start setup.'); return; }
+  document.getElementById('cancel-btn').style.display = 'inline-block';
+  if (polling) clearInterval(polling);
+  polling = setInterval(pollSetup, 1000);
+  pollSetup();
+}
+
+async function pollSetup() {
+  const res = await fetch('/api/telegram_setup/status');
+  if (res.status === 401) { window.location.href = '/login'; return; }
+  const data = await res.json();
+  setStatus(data.status || '');
+  if (data.qr_png_base64) {
+    document.getElementById('qr-box').style.display = 'block';
+    document.getElementById('qr-img').src = 'data:image/png;base64,' + data.qr_png_base64;
+  }
+  document.getElementById('password-box').style.display =
+    data.need_password ? 'block' : 'none';
+  if (!data.running) {
+    if (polling) clearInterval(polling);
+    document.getElementById('cancel-btn').style.display = 'none';
+    if (data.done) {
+      document.getElementById('qr-box').style.display = 'none';
+      setStatus('Telegram login successful' +
+        (data.name ? ' as ' + data.name : '') +
+        '. Private videos can now be downloaded.');
+      refreshState();
+    } else if (data.error) {
+      setStatus(data.error);
+    }
+  }
+}
+
+async function sendPassword() {
+  const password = document.getElementById('tg-password').value;
+  await fetch('/api/telegram_setup/password', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({password: password})
+  });
+  document.getElementById('tg-password').value = '';
+  document.getElementById('password-box').style.display = 'none';
+}
+
+async function cancelSetup() {
+  await fetch('/api/telegram_setup/cancel', {method: 'POST'});
+}
+
+function setStatus(text) {
+  document.getElementById('status').textContent = text;
+}
+
+refreshState();
+</script>
+<footer style="text-align:center;color:#6b7280;font-size:12px;padding:10px">IDM Pro by Nyiboyz · Personal, non-commercial use only</footer>
+</body>
+</html>
