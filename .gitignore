@@ -1,0 +1,26 @@
+# NEVER upload these - they are logins / secrets
+private_api.json
+telegram_session.session
+*.session
+tg_config.json
+cookies.txt
+app_config.json
+jobs.json
+downloads/
+
+# Build output
+.venv-build/
+.vendor-temp/
+build/
+dist/
+Output/
+release/
+package/
+icon.iconset/
+icon.icns
+__pycache__/
+*.pyc
+vendor/aria2c.exe
+vendor/ffmpeg.exe
+vendor/aria2c
+vendor/ffmpeg
